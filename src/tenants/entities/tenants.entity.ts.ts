@@ -7,9 +7,11 @@ import { Column, Entity, ManyToOne, OneToMany } from 'typeorm';
 
 @Entity('tenants')
 export class Tenants extends KairoBaseEntity {
-  @IsString()
   @Column()
   name: string;
+
+  @Column({ type: 'text', nullable: true })
+  logo: string;
 
   @OneToMany(() => User, User => User.tenantId)
   users: User[];

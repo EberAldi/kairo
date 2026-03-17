@@ -4,7 +4,7 @@ import { Product } from 'src/products/entities/product.entity';
 import { Sale } from 'src/sales/entities/sale.entity';
 import { Column, Entity, OneToMany } from 'typeorm';
 
-@Entity('Sales_detail')
+@Entity('sales_detail')
 export class SalesDetail extends KairoBaseEntity {
   @IsNumber()
   @Column()

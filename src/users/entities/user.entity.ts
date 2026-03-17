@@ -4,7 +4,7 @@ import { RoleEnum } from '../enums/role-enum';
 import { Column, Entity, ManyToOne, OneToMany } from 'typeorm';
 import { Tenants } from 'src/tenants/entities/tenants.entity.ts';
 
-@Entity('User')
+@Entity('user')
 export class User extends KairoBaseEntity {
   @IsEmail()
   @Column()

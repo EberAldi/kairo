@@ -4,7 +4,7 @@ import { SalesDetail } from 'src/sales_details/entities/sales_detail.entity';
 import { Tenants } from 'src/tenants/entities/tenants.entity.ts';
 import { Column, Entity, ManyToOne, OneToMany } from 'typeorm';
 
-@Entity('Sales')
+@Entity('sales')
 export class Sale extends KairoBaseEntity {
   @IsDecimal()
   @Column({ type: 'decimal', precision: 10, scale: 2 })
