@@ -34,7 +34,7 @@ export class AuthService {
       if (!valid) throw new BadRequestException('Credentials are incorrect');
       user.password = '';
       const userId: string = `${user.id}`;
-      const roleId: string = `${user.roleId.id}`;
+      const roleId: string = `${user.role.id}`;
       const tenant: string = `${user.tenant.id}`;
 
       const payload = { userId: userId, role: roleId, tenat: tenant };
@@ -76,7 +76,7 @@ export class AuthService {
     return await this.dataSource.transaction(async manager => {
       const user = await manager.findOne(User, {
         where: { email: email },
-        relations: ['tenant', 'roleId'],
+        relations: ['tenant', 'role'],
       });
 
       if (!user) throw new NotFoundException('User dont found');

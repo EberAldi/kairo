@@ -1,7 +1,7 @@
 import { IsEmail, IsEnum, IsString } from 'class-validator';
 import { KairoBaseEntity } from 'src/common/entities/base-entity.entity';
 import { RoleEnum } from '../enums/role-enum';
-import { Column, Entity, ManyToOne, OneToMany } from 'typeorm';
+import { Column, Entity, JoinColumn, JoinTable, ManyToOne, OneToMany } from 'typeorm';
 import { Tenants } from 'src/tenants/entities/tenants.entity.ts';
 import { Role } from 'src/roles/entities/role.entity';
 
@@ -17,10 +17,10 @@ export class User extends KairoBaseEntity {
 
   @IsEnum({ enum: RoleEnum })
   @Column()
-  role: RoleEnum;
+  role_name: RoleEnum;
 
   @ManyToOne(() => Role, role => role.user)
-  roleId: Role;
+  role: Role;
 
   @ManyToOne(() => Tenants, Tenants => Tenants.users)
   tenant: Tenants;

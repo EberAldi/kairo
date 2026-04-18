@@ -13,6 +13,6 @@ export class Sale extends KairoBaseEntity {
   @ManyToOne(() => Tenants, Tenants => Tenants.sales)
   tenantId: Tenants;
 
-  @OneToMany(() => SalesDetail, SalesDetail => SalesDetail.sale)
+  @ManyToOne(() => SalesDetail, SalesDetail => SalesDetail.sale)
   saleDetails: SalesDetail[];
 }
