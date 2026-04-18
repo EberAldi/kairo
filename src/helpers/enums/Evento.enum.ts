@@ -1,0 +1,4 @@
+export enum EventoEnum {
+  LOGIN_EXITOSO = 'LOGIN_EXITOSO',
+  LOGIN_FALLIDO = 'LOGIN_FALLIDO',
+}

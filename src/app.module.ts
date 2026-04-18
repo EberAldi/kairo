@@ -10,6 +10,9 @@ import { PaymentsModule } from './payments/payments.module';
 import { AuthModule } from './auth/auth.module';
 import { JwtAuthGuard } from './helpers/jwt-auth.guard';
 import { APP_GUARD } from '@nestjs/core';
+import { PlansModule } from './plans/plans.module';
+import { LogUsersModule } from './log-users/log-users.module';
+import { RolesModule } from './roles/roles.module';
 
 @Module({
   imports: [
@@ -46,6 +49,12 @@ import { APP_GUARD } from '@nestjs/core';
     PaymentsModule,
 
     AuthModule,
+
+    PlansModule,
+
+    LogUsersModule,
+
+    RolesModule,
   ],
   providers: [
     {
