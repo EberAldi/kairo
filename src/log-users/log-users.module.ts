@@ -9,5 +9,6 @@ import { User } from 'src/users/entities/user.entity';
   imports: [TypeOrmModule.forFeature([LogUser, User])],
   controllers: [LogUsersController],
   providers: [LogUsersService],
+  exports: [LogUsersService],
 })
 export class LogUsersModule {}
