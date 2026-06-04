@@ -22,6 +22,9 @@ export abstract class KairoBaseEntity extends BaseEntity {
   @DeleteDateColumn({ name: 'deleted_at' })
   deletedAt: Date;
 
+  @Column()
+  key: string;
+
   @Column({ default: true })
   isActive: boolean;
 }

@@ -13,6 +13,7 @@ import { APP_GUARD } from '@nestjs/core';
 import { PlansModule } from './plans/plans.module';
 import { LogUsersModule } from './log-users/log-users.module';
 import { RolesModule } from './roles/roles.module';
+import { RolesGuard } from './helpers/roles.guard';
 
 @Module({
   imports: [
@@ -60,6 +61,10 @@ import { RolesModule } from './roles/roles.module';
     {
       provide: APP_GUARD,
       useClass: JwtAuthGuard,
+    },
+    {
+      provide: APP_GUARD,
+      useClass: RolesGuard,
     },
   ],
 })

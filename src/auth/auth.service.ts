@@ -1,5 +1,6 @@
 import {
   BadRequestException,
+  HttpException,
   Injectable,
   InternalServerErrorException,
   NotFoundException,
@@ -8,15 +9,13 @@ import {
 import { LoginDto } from './dto/LoginDto';
 import { JwtService } from '@nestjs/jwt';
 import { ConfigService } from '@nestjs/config';
-import { hash } from 'crypto';
 import { User } from 'src/users/entities/user.entity';
 import { DataSource } from 'typeorm';
-import { compare } from 'bcrypt';
-import { userInfo } from 'os';
-import { stringify } from 'querystring';
 import { LogUsersService } from 'src/log-users/log-users.service';
 import type { StringValue } from 'ms';
-
+import * as bcrypt from 'bcrypt';
+import { timingSafeEqual, hash } from 'crypto';
+import { compare } from 'bcrypt';
 @Injectable()
 export class AuthService {
   constructor(
@@ -37,7 +36,7 @@ export class AuthService {
       const roleId: string = `${user.role.id}`;
       const tenant: string = `${user.tenant.id}`;
 
-      const payload = { userId: userId, role: roleId, tenat: tenant };
+      const payload = { userId, role: roleId, tenant };
       const token = await this.jwtService.signAsync(payload, {
         secret: this.config.get<string>('JWT_SECRET')! as StringValue,
         expiresIn: this.config.get<string>('JWT_EXPIRES_IN')! as StringValue,
@@ -64,14 +63,14 @@ export class AuthService {
         user,
       };
     } catch (error) {
-      if (error instanceof UnauthorizedException) {
-        throw error;
-      }
-
+      if (error instanceof HttpException) throw error;
       throw new InternalServerErrorException('Error al autenticar');
     }
   }
 
+  async compare(user: User, password: string) {
+    return await compare(password, user.password);
+  }
   async findByEmail(email: string): Promise<User> {
     return await this.dataSource.transaction(async manager => {
       const user = await manager.findOne(User, {
@@ -79,18 +78,13 @@ export class AuthService {
         relations: ['tenant', 'role'],
       });
 
-      if (!user) throw new NotFoundException('User dont found');
+      if (!user) throw new NotFoundException('User not found');
       return user;
     });
   }
 
-  async compare(user: User, password: string) {
-    const hashedPassword = hash('256', password);
-    return await compare(hashedPassword, user.password);
-  }
-
   async refresh(rawRefreshToken: string) {
-    let validar: { userId: string; role: string; tenat: string };
+    let validar: { userId: string; role: string; tenant: string };
     try {
       validar = await this.jwtService.verifyAsync(rawRefreshToken, {
         secret: this.config.get<string>('JWT_REFRESH_SECRET')!,
@@ -102,10 +96,12 @@ export class AuthService {
     const logUser = await this.logUserService.findOne(validar.userId);
     if (!logUser) throw new UnauthorizedException();
 
-    const isValid = hash('256', rawRefreshToken) === logUser.refreshToken;
+    const a = Buffer.from(hash('256', rawRefreshToken));
+    const b = Buffer.from(logUser.refreshToken);
+    const isValid = a.length === b.length && timingSafeEqual(a, b);
     if (!isValid) throw new UnauthorizedException('Token revocado');
 
-    const newPayload = { userId: validar.userId, role: validar.role, tenant: validar.tenat };
+    const newPayload = { userId: validar.userId, role: validar.role, tenant: validar.tenant };
 
     const accessToken = await this.jwtService.signAsync(newPayload, {
       expiresIn: this.config.get<string>('JWT_EXPIRES_IN')! as StringValue,
@@ -113,8 +109,8 @@ export class AuthService {
     });
 
     const newRefreshToken = await this.jwtService.signAsync(newPayload, {
-      expiresIn: this.config.get<string>('JWT_EXPIRES_IN')! as StringValue,
-      secret: this.config.get<string>('JWT_SECRET')!,
+      expiresIn: this.config.get<string>('JWT_REFRESH_EXPIRES_IN')! as StringValue,
+      secret: this.config.get<string>('JWT_REFRESH_SECRET')!,
     });
 
     await this.logUserService.updateToken(logUser.id, {
