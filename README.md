@@ -11,7 +11,7 @@ Proyecto personal en desarrollo, hecho con NestJS, TypeORM y PostgreSQL.
 | Registro de usuarios | Listo |
 | Inicio de sesión con access y refresh token | Listo |
 | Tenants: crear, listar con paginación y filtros, editar, desactivar y restaurar | Listo |
-| Roles y guard por rol | En progreso |
+| Guard por rol (`TEMPORAL`, `OWNER`, `ADMIN`, `EMPLOYMENT`) | Listo |
 | Planes | Crear listo, consultar y editar pendiente |
 | Productos, ventas, detalle de venta y pagos | Pendiente |
 
@@ -21,9 +21,9 @@ Proyecto personal en desarrollo, hecho con NestJS, TypeORM y PostgreSQL.
 
 **Crear el negocio.** Con ese token, `POST /api/v1/tenants` crea el tenant en una transacción. El mismo usuario queda ligado al tenant como `OWNER`, y un usuario solo puede ser dueño de un tenant.
 
-**Sesión.** `POST /api/v1/auth` devuelve un access token y un refresh token. El refresh token se guarda como hash SHA-256 en `log_user` y se compara en tiempo constante (`timingSafeEqual`). Cada `POST /api/v1/auth/refresh` lo rota, y `PATCH /api/v1/auth/logout` lo revoca.
+**Sesión.** `POST /api/v1/auth` devuelve un access token y un refresh token. El refresh token se guarda como hash SHA-256 en `log_user` y se compara en tiempo constante (`timingSafeEqual`). Cada `POST /api/v1/auth/refresh` lo rota y vuelve a leer el rol y el tenant de la base, así que después de crear el negocio el nuevo token ya dice `OWNER`. `PATCH /api/v1/auth/logout` lo revoca. Si el correo no existe o la contraseña está mal, la respuesta es la misma.
 
-**Idempotencia.** Las peticiones de creación llevan un campo `key`. Si se repite, la API devuelve el registro que ya existe en lugar de duplicarlo.
+**Idempotencia.** Las peticiones de creación llevan un campo `key`. Si se repite, la API devuelve el registro que ya existe en lugar de duplicarlo, solo a quien lo creó. A cualquier otra persona le responde 409.
 
 **Seguridad por defecto.** Un guard global de JWT protege todas las rutas, salvo las marcadas con `@Public()`. Otro guard global revisa el rol cuando la ruta usa `@Roles()`. Las entradas se validan con `class-validator`, con `whitelist` y `forbidNonWhitelisted`.
 
@@ -68,7 +68,6 @@ En desarrollo, TypeORM crea las tablas solo (`synchronize: true`).
 
 ## Siguientes pasos
 
-- Ligar el rol del token con el guard de roles
 - Filtrar cada consulta por el tenant del usuario
 - Productos, ventas y pagos
 - Migraciones de TypeORM en lugar de `synchronize`
