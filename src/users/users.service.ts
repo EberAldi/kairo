@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { ConflictException, Injectable } from '@nestjs/common';
 import { CreateUserDto } from './dto/create-user.dto';
 import { UpdateUserDto } from './dto/update-user.dto';
 import { InjectRepository } from '@nestjs/typeorm';
@@ -18,26 +18,44 @@ export class UsersService {
     private readonly config: ConfigService,
   ) {}
   async create(createUserDto: CreateUserDto) {
-    const existe = await this.findOneByKey(createUserDto.key);
-    if (existe == undefined) {
-      const stored = await bcrypt.hash(createUserDto.password, 10);
-      const newUser = this.userRepo.create({
-        email: createUserDto.email,
-        password: stored,
-        role_name: RoleEnum.TEMPORAL,
-        key: createUserDto.key,
-      });
-      const saved = await this.userRepo.save(newUser);
-      const payload = { userId: `${saved.id}`, role: RoleEnum.TEMPORAL, tenant: null };
-      const token = await this.jwtService.signAsync(payload, {
-        secret: this.config.get('JWT_SECRET'),
-        expiresIn: this.config.get('JWT_EXPIRES_IN'),
-      });
+    const { email, password, key } = createUserDto;
+    const existe = await this.findOneByKey(key);
 
-      saved.password = '';
-      return { user: saved, token };
+    if (existe) {
+      // Reintento de la misma petición: mismo correo y misma contraseña. Si no, la key es de otra persona.
+      const mismoRegistro =
+        existe.email === email && (await bcrypt.compare(password, existe.password));
+      if (!mismoRegistro) throw new ConflictException('Esa key ya se usó en otro registro');
+      return { user: this.sinPassword(existe), token: await this.tokenTemporal(existe) };
     }
-    return existe;
+
+    if (await this.userRepo.exists({ where: { email } })) {
+      throw new ConflictException('El correo ya está registrado');
+    }
+
+    const saved = await this.userRepo.save(
+      this.userRepo.create({
+        email,
+        password: await bcrypt.hash(password, 10),
+        role_name: RoleEnum.TEMPORAL,
+        key,
+      }),
+    );
+    return { user: this.sinPassword(saved), token: await this.tokenTemporal(saved) };
+  }
+
+  private sinPassword(user: User) {
+    const resto: Partial<User> = { ...user };
+    delete resto.password;
+    return resto;
+  }
+
+  private tokenTemporal(user: User) {
+    const payload = { userId: `${user.id}`, role: RoleEnum.TEMPORAL, tenant: null };
+    return this.jwtService.signAsync(payload, {
+      secret: this.config.get('JWT_SECRET'),
+      expiresIn: this.config.get('JWT_EXPIRES_IN'),
+    });
   }
 
   findAll() {

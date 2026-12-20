@@ -1,9 +1,7 @@
 import {
-  BadRequestException,
   HttpException,
   Injectable,
   InternalServerErrorException,
-  NotFoundException,
   UnauthorizedException,
 } from '@nestjs/common';
 import { LoginDto } from './dto/LoginDto';
@@ -13,9 +11,19 @@ import { User } from 'src/users/entities/user.entity';
 import { DataSource } from 'typeorm';
 import { LogUsersService } from 'src/log-users/log-users.service';
 import type { StringValue } from 'ms';
-import * as bcrypt from 'bcrypt';
 import { timingSafeEqual, hash } from 'crypto';
-import { compare } from 'bcrypt';
+import { compare, hashSync } from 'bcrypt';
+
+/** Payload de los tokens: role es el nombre del rol (RoleEnum), como lo espera RolesGuard. */
+export interface TokenPayload {
+  userId: string;
+  role: string;
+  tenant: string | null;
+}
+
+// Hash de relleno: si el correo no existe se compara igual, para que el tiempo de respuesta no lo delate.
+const HASH_RELLENO = hashSync('kairo-sin-usuario', 10);
+
 @Injectable()
 export class AuthService {
   constructor(
@@ -28,15 +36,12 @@ export class AuthService {
     try {
       const { email, password } = createAuthDto;
 
-      const user: User = await this.findByEmail(email);
-      const valid: boolean = await this.compare(user, password);
-      if (!valid) throw new BadRequestException('Credentials are incorrect');
-      user.password = '';
-      const userId: string = `${user.id}`;
-      const roleId: string = `${user.role.id}`;
-      const tenant: string = `${user.tenant.id}`;
+      const user = await this.findByEmail(email);
+      const valid = await compare(password, user?.password ?? HASH_RELLENO);
+      // Mismo error si el correo no existe o la contraseña está mal.
+      if (!user || !valid) throw new UnauthorizedException('Credenciales incorrectas');
 
-      const payload = { userId, role: roleId, tenant };
+      const payload = this.payloadDe(user);
       const token = await this.jwtService.signAsync(payload, {
         secret: this.config.get<string>('JWT_SECRET')! as StringValue,
         expiresIn: this.config.get<string>('JWT_EXPIRES_IN')! as StringValue,
@@ -57,10 +62,12 @@ export class AuthService {
         );
       }
 
+      const usuario: Partial<User> = { ...user };
+      delete usuario.password;
       return {
         token,
         refreshToken,
-        user,
+        user: usuario,
       };
     } catch (error) {
       if (error instanceof HttpException) throw error;
@@ -68,23 +75,24 @@ export class AuthService {
     }
   }
 
-  async compare(user: User, password: string) {
-    return await compare(password, user.password);
+  /** Un usuario recién registrado todavía no tiene tenant: ahí el payload lleva tenant null. */
+  private payloadDe(user: User): TokenPayload {
+    return {
+      userId: `${user.id}`,
+      role: user.role_name,
+      tenant: user.tenant ? `${user.tenant.id}` : null,
+    };
   }
-  async findByEmail(email: string): Promise<User> {
-    return await this.dataSource.transaction(async manager => {
-      const user = await manager.findOne(User, {
-        where: { email: email },
-        relations: ['tenant', 'role'],
-      });
 
-      if (!user) throw new NotFoundException('User not found');
-      return user;
+  async findByEmail(email: string): Promise<User | null> {
+    return await this.dataSource.getRepository(User).findOne({
+      where: { email },
+      relations: ['tenant'],
     });
   }
 
   async refresh(rawRefreshToken: string) {
-    let validar: { userId: string; role: string; tenant: string };
+    let validar: TokenPayload;
     try {
       validar = await this.jwtService.verifyAsync(rawRefreshToken, {
         secret: this.config.get<string>('JWT_REFRESH_SECRET')!,
@@ -101,7 +109,13 @@ export class AuthService {
     const isValid = a.length === b.length && timingSafeEqual(a, b);
     if (!isValid) throw new UnauthorizedException('Token revocado');
 
-    const newPayload = { userId: validar.userId, role: validar.role, tenant: validar.tenant };
+    // El rol y el tenant se leen de la base: si el usuario creó su tenant, el nuevo token ya dice OWNER.
+    const user = await this.dataSource.getRepository(User).findOne({
+      where: { id: +validar.userId },
+      relations: ['tenant'],
+    });
+    if (!user) throw new UnauthorizedException();
+    const newPayload = this.payloadDe(user);
 
     const accessToken = await this.jwtService.signAsync(newPayload, {
       expiresIn: this.config.get<string>('JWT_EXPIRES_IN')! as StringValue,
@@ -113,7 +127,7 @@ export class AuthService {
       secret: this.config.get<string>('JWT_REFRESH_SECRET')!,
     });
 
-    await this.logUserService.updateToken(logUser.id, {
+    await this.logUserService.updateToken(user.id, {
       refreshToken: hash('sha256', newRefreshToken),
     });
 

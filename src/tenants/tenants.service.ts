@@ -1,4 +1,9 @@
-import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  ConflictException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import { CreateTenantsDto } from './dto/create-tenants.dto';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Tenants } from './entities/tenants.entity.ts';
@@ -9,7 +14,6 @@ import { PaginatedResponseDto } from 'src/common/dto/pagination-response.dto';
 import { Plan } from 'src/plans/entities/plan.entity';
 import { DataSource } from 'typeorm';
 import { User } from 'src/users/entities/user.entity';
-import { identity } from 'rxjs';
 import { RoleEnum } from 'src/users/enums/role-enum';
 import { randomUUID } from 'crypto';
 
@@ -35,6 +39,14 @@ export class TenantsService {
         await this.relationUser(saved, +userId, manager);
         return saved;
       });
+    }
+    // Reintento de la misma petición: solo se devuelve si el tenant es de quien lo pide.
+    const owner = await this.dataSource.getRepository(User).findOne({
+      where: { id: +userId },
+      relations: ['tenant'],
+    });
+    if (owner?.tenant?.id !== existe.id) {
+      throw new ConflictException('Esa key ya se usó en otro registro');
     }
     return existe;
   }
