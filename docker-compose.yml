@@ -1,0 +1,21 @@
+# Base de datos para desarrollo. La API corre fuera del contenedor con npm run start:dev.
+services:
+  db:
+    image: postgres:17-alpine
+    container_name: kairo-db
+    environment:
+      POSTGRES_USER: ${DB_USERNAME:-kairo}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-kairo}
+      POSTGRES_DB: ${DB_DATABASE:-kairo}
+    ports:
+      - '${DB_PORT:-5432}:5432'
+    volumes:
+      - kairo-db:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}']
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+volumes:
+  kairo-db:

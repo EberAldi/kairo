@@ -1,98 +1,75 @@
-<p align="center">
-  <a href="http://nestjs.com/" target="blank"><img src="https://nestjs.com/img/logo-small.svg" width="120" alt="Nest Logo" /></a>
-</p>
+# kairo
 
-[circleci-image]: https://img.shields.io/circleci/build/github/nestjs/nest/master?token=abc123def456
-[circleci-url]: https://circleci.com/gh/nestjs/nest
+API de punto de venta para varios negocios en una misma aplicación. Cada negocio (tenant) tiene su plan, sus usuarios con roles y, más adelante, sus productos, ventas y pagos, todo en una sola base PostgreSQL.
 
-  <p align="center">A progressive <a href="http://nodejs.org" target="_blank">Node.js</a> framework for building efficient and scalable server-side applications.</p>
-    <p align="center">
-<a href="https://www.npmjs.com/~nestjscore" target="_blank"><img src="https://img.shields.io/npm/v/@nestjs/core.svg" alt="NPM Version" /></a>
-<a href="https://www.npmjs.com/~nestjscore" target="_blank"><img src="https://img.shields.io/npm/l/@nestjs/core.svg" alt="Package License" /></a>
-<a href="https://www.npmjs.com/~nestjscore" target="_blank"><img src="https://img.shields.io/npm/dm/@nestjs/common.svg" alt="NPM Downloads" /></a>
-<a href="https://circleci.com/gh/nestjs/nest" target="_blank"><img src="https://img.shields.io/circleci/build/github/nestjs/nest/master" alt="CircleCI" /></a>
-<a href="https://discord.gg/G7Qnnhy" target="_blank"><img src="https://img.shields.io/badge/discord-online-brightgreen.svg" alt="Discord"/></a>
-<a href="https://opencollective.com/nest#backer" target="_blank"><img src="https://opencollective.com/nest/backers/badge.svg" alt="Backers on Open Collective" /></a>
-<a href="https://opencollective.com/nest#sponsor" target="_blank"><img src="https://opencollective.com/nest/sponsors/badge.svg" alt="Sponsors on Open Collective" /></a>
-  <a href="https://paypal.me/kamilmysliwiec" target="_blank"><img src="https://img.shields.io/badge/Donate-PayPal-ff3f59.svg" alt="Donate us"/></a>
-    <a href="https://opencollective.com/nest#sponsor"  target="_blank"><img src="https://img.shields.io/badge/Support%20us-Open%20Collective-41B883.svg" alt="Support us"></a>
-  <a href="https://twitter.com/nestframework" target="_blank"><img src="https://img.shields.io/twitter/follow/nestframework.svg?style=social&label=Follow" alt="Follow us on Twitter"></a>
-</p>
-  <!--[![Backers on Open Collective](https://opencollective.com/nest/backers/badge.svg)](https://opencollective.com/nest#backer)
-  [![Sponsors on Open Collective](https://opencollective.com/nest/sponsors/badge.svg)](https://opencollective.com/nest#sponsor)-->
+Proyecto personal en desarrollo, hecho con NestJS, TypeORM y PostgreSQL.
 
-## Description
+## Estado
 
-[Nest](https://github.com/nestjs/nest) framework TypeScript starter repository.
+| Módulo | Estado |
+|---|---|
+| Registro de usuarios | Listo |
+| Inicio de sesión con access y refresh token | Listo |
+| Tenants: crear, listar con paginación y filtros, editar, desactivar y restaurar | Listo |
+| Roles y guard por rol | En progreso |
+| Planes | Crear listo, consultar y editar pendiente |
+| Productos, ventas, detalle de venta y pagos | Pendiente |
 
-## Project setup
+## Cómo funciona
 
-```bash
-$ npm install
+**Registro.** `POST /api/v1/users` crea el usuario con el rol `TEMPORAL` y devuelve un token. Las contraseñas se guardan con bcrypt.
+
+**Crear el negocio.** Con ese token, `POST /api/v1/tenants` crea el tenant en una transacción. El mismo usuario queda ligado al tenant como `OWNER`, y un usuario solo puede ser dueño de un tenant.
+
+**Sesión.** `POST /api/v1/auth` devuelve un access token y un refresh token. El refresh token se guarda como hash SHA-256 en `log_user` y se compara en tiempo constante (`timingSafeEqual`). Cada `POST /api/v1/auth/refresh` lo rota, y `PATCH /api/v1/auth/logout` lo revoca.
+
+**Idempotencia.** Las peticiones de creación llevan un campo `key`. Si se repite, la API devuelve el registro que ya existe en lugar de duplicarlo.
+
+**Seguridad por defecto.** Un guard global de JWT protege todas las rutas, salvo las marcadas con `@Public()`. Otro guard global revisa el rol cuando la ruta usa `@Roles()`. Las entradas se validan con `class-validator`, con `whitelist` y `forbidNonWhitelisted`.
+
+### Modelo de datos
+
+```
+plan 1───* tenants 1───* user *───1 role
+               │
+               ├──* products ──── sales_details
+               └──* sales ─────── sales_details
+user 1───* log_user   (inicios de sesión y refresh tokens)
 ```
 
-## Compile and run the project
+Productos, ventas y su detalle tienen ya sus tablas; pagos todavía no. Las entidades comparten `id`, `key`, `isActive` y las fechas de creación, actualización y borrado lógico.
+
+## Levantarlo
+
+Necesitas Node 22 y Docker.
 
 ```bash
-# development
-$ npm run start
-
-# watch mode
-$ npm run start:dev
-
-# production mode
-$ npm run start:prod
+git clone https://github.com/EberAldi/kairo.git
+cd kairo
+cp .env.example .env          # cambia los secretos JWT
+docker compose up -d          # PostgreSQL en el puerto 5432
+npm install
+npm run start:dev
 ```
 
-## Run tests
+- API: http://localhost:3000/api/v1
+- Documentación Swagger: http://localhost:3000/api/docs
 
-```bash
-# unit tests
-$ npm run test
+En desarrollo, TypeORM crea las tablas solo (`synchronize: true`).
 
-# e2e tests
-$ npm run test:e2e
+## Scripts
 
-# test coverage
-$ npm run test:cov
-```
+| Comando | Qué hace |
+|---|---|
+| `npm run start:dev` | Levanta la API y la recarga al guardar |
+| `npm run build` | Compila a `dist/` |
+| `npm run lint` | Revisa el código con ESLint |
+| `npm test` | Corre las pruebas con Jest |
 
-## Deployment
+## Siguientes pasos
 
-When you're ready to deploy your NestJS application to production, there are some key steps you can take to ensure it runs as efficiently as possible. Check out the [deployment documentation](https://docs.nestjs.com/deployment) for more information.
-
-If you are looking for a cloud-based platform to deploy your NestJS application, check out [Mau](https://mau.nestjs.com), our official platform for deploying NestJS applications on AWS. Mau makes deployment straightforward and fast, requiring just a few simple steps:
-
-```bash
-$ npm install -g @nestjs/mau
-$ mau deploy
-```
-
-With Mau, you can deploy your application in just a few clicks, allowing you to focus on building features rather than managing infrastructure.
-
-## Resources
-
-Check out a few resources that may come in handy when working with NestJS:
-
-- Visit the [NestJS Documentation](https://docs.nestjs.com) to learn more about the framework.
-- For questions and support, please visit our [Discord channel](https://discord.gg/G7Qnnhy).
-- To dive deeper and get more hands-on experience, check out our official video [courses](https://courses.nestjs.com/).
-- Deploy your application to AWS with the help of [NestJS Mau](https://mau.nestjs.com) in just a few clicks.
-- Visualize your application graph and interact with the NestJS application in real-time using [NestJS Devtools](https://devtools.nestjs.com).
-- Need help with your project (part-time to full-time)? Check out our official [enterprise support](https://enterprise.nestjs.com).
-- To stay in the loop and get updates, follow us on [X](https://x.com/nestframework) and [LinkedIn](https://linkedin.com/company/nestjs).
-- Looking for a job, or have a job to offer? Check out our official [Jobs board](https://jobs.nestjs.com).
-
-## Support
-
-Nest is an MIT-licensed open source project. It can grow thanks to the sponsors and support by the amazing backers. If you'd like to join them, please [read more here](https://docs.nestjs.com/support).
-
-## Stay in touch
-
-- Author - [Kamil Myśliwiec](https://twitter.com/kammysliwiec)
-- Website - [https://nestjs.com](https://nestjs.com/)
-- Twitter - [@nestframework](https://twitter.com/nestframework)
-
-## License
-
-Nest is [MIT licensed](https://github.com/nestjs/nest/blob/master/LICENSE).
+- Ligar el rol del token con el guard de roles
+- Filtrar cada consulta por el tenant del usuario
+- Productos, ventas y pagos
+- Migraciones de TypeORM en lugar de `synchronize`
+- Pruebas del flujo de registro, sesión y tenants
