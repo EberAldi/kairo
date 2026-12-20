@@ -47,7 +47,7 @@ export class AuthService {
         expiresIn: this.config.get<string>('JWT_REFRESH_EXPIRES_IN')! as StringValue,
       });
 
-      const tokenHashed = hash('256', refreshToken);
+      const tokenHashed = hash('sha256', refreshToken);
       try {
         await this.logUserService.registrarLoginExitoso(user.id, tokenHashed);
       } catch (error) {
@@ -96,7 +96,7 @@ export class AuthService {
     const logUser = await this.logUserService.findOne(validar.userId);
     if (!logUser) throw new UnauthorizedException();
 
-    const a = Buffer.from(hash('256', rawRefreshToken));
+    const a = Buffer.from(hash('sha256', rawRefreshToken));
     const b = Buffer.from(logUser.refreshToken);
     const isValid = a.length === b.length && timingSafeEqual(a, b);
     if (!isValid) throw new UnauthorizedException('Token revocado');
@@ -114,7 +114,7 @@ export class AuthService {
     });
 
     await this.logUserService.updateToken(logUser.id, {
-      refreshToken: hash('256', newRefreshToken),
+      refreshToken: hash('sha256', newRefreshToken),
     });
 
     return { accessToken, refreshToken: newRefreshToken };

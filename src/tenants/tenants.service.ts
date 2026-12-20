@@ -30,7 +30,7 @@ export class TenantsService {
           key: dto.key,
           uuid: randomUUID(),
         });
-        const saved = await this.tenantRepository.save(tenant);
+        const saved = await manager.save(tenant);
         if (!saved) throw new BadRequestException('Fallo al registrar el Tenant');
         await this.relationUser(saved, +userId, manager);
         return saved;
@@ -65,7 +65,7 @@ export class TenantsService {
     const { page = 1, limit = 10 } = pagination;
     const qb = this.tenantRepository
       .createQueryBuilder('tenants')
-      .leftJoinAndSelect('tenats.products', 'products');
+      .leftJoinAndSelect('tenants.products', 'products');
 
     if (filter?.isActive != undefined) {
       qb.andWhere('tenants.isActive = :valor', { valor: filter.isActive });
